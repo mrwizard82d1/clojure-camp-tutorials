@@ -5,11 +5,13 @@
   (:gen-class))
 
 (jt/local-date 2015 10)
+(jt/local-date 2015 10 17)
 (jt/local-time 18 26 17)
 (jt/local-time "HH:mm:ss" "18:30:22")
+(jt/local-date-time)
 
-#_(jti/interval (jt/local-time "HHmm" "1823")
-                (jt/local-time "HHmm" "1841"))
+(jt/duration (jt/local-time "HHmm" "1823")
+             (jt/local-time "HHmm" "1841"))
 
 ;; 1823 1841 Learned some Clojure
 (defn parse-line [line]
@@ -29,9 +31,13 @@
 (def parsed-line (parse-line "1830 2030 foo bar baz"))
 parsed-line
 
+;; In Java, this method might be called `lineToActivity`
 (defn line->activity [line]
+  ;; -> thread first macrro
+  ;; ->> thread last macro
   (-> line
       ;; read-line
+      ;; (parse-time-timezone "CST")
       parse-line
       ;; Typically do not create "activity class"; simply use a `map`.
       println))
