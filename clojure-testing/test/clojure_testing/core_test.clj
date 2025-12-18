@@ -3,5 +3,5 @@
             [clojure-testing.core :refer :all]))
 
 (deftest test-non-blank?
-  (testing "Succeeds on empty string"
+  (testing "An empty string **is** blank"
     (is (= false (non-blank? "")))))

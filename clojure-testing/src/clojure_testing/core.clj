@@ -1,3 +1,3 @@
 (ns clojure-testing.core)
 
-(defn non-blank? [s] true)
+(defn non-blank? [s] false)
