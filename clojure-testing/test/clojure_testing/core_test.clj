@@ -4,4 +4,4 @@
 
 (deftest test-non-blank?
   (testing "Succeeds on empty string"
-    (is (= true (non-blank? "")))))
+    (is (= false (non-blank? "")))))
