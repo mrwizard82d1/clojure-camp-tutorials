@@ -2,6 +2,6 @@
   (:require [clojure.test :refer :all]
             [clojure-testing.core :refer :all]))
 
-(deftest a-test
-  (testing "Repaired. I pass."
-    (is (= 1 1))))
+(deftest test-non-blank?
+  (testing "Succeeds on empty string"
+    (is (= true (non-blank? "")))))
