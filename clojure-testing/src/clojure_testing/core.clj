@@ -1,3 +1,4 @@
-(ns clojure-testing.core)
+(ns clojure-testing.core
+  (:require [clojure.string :as c-str]))
 
-(defn non-blank? [s] false)
+(def non-blank? (complement c-str/blank?))
