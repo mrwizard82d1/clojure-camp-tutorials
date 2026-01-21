@@ -99,8 +99,9 @@
 (>!! echo-buffer "mustard")
 
 ;; However, the third **will** wait because the channel has no free
-;; slots.
-(>!! echo-buffer "pickles")
+;; slots. I have commented this out because it will prevent me from
+;; restarting my REPL in emacs (or leiningen).
+;; (>!! echo-buffer "pickles")
 
 ;; One can avoid this behavior by either creating
 ;;
