@@ -22,7 +22,7 @@
 (def rx-map js/rxjs.operators.map)
 
 ;; We generate an infinite sequence of numbers at 10ms intervals.
-(def app-time (rx-interval 10))
+(def app-time (rx-interval 1000))
 
 ;; Let's make certain `app-time` works as expected by looking at 5
 ;; time intervals.
@@ -30,3 +30,30 @@
     (.pipe (rx-take 5))
     (.subscribe (fn [n]
                   (.log js/console n))))
+
+;; Convert degrees to radians
+(defn deg-to-rad [x]
+  (* (/ Math/PI 180) x))
+
+;; (.log js/console (deg-to-rad 90))
+;; (.log js/console (deg-to-rad 180))
+;; (.log js/console (deg-to-rad 270))
+;; (.log js/console (deg-to-rad 360))
+
+(defn sine-coord [x]
+  (let [sin (Math/sin (deg-to-rad x))
+        y (- 100 (* sin 90))]
+    {:x x
+     :y y
+     :sin sin}))
+
+;; (.log js/console (str (sine-coord 50)))
+
+(def sine-wave
+  (.pipe app-time (rx-map sine-coord)))
+
+;; (-> app-time
+;;     (.pipe (rx-take 5))
+;;     (.subscribe (fn [x]
+;;                   (.log js/console x)
+;;                   (.log js/console (sine-coord x)))))
