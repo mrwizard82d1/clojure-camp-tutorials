@@ -295,5 +295,59 @@
 
 ;; Remember, making more than two payments might be necessary.
 
+
+;; ## Cleaning up with Close!
+
+;; Every warehouse needs to close at some point (even Amazon :))
+;; We can mimic closing our warehouse by closing our channels at any time
+;; using `close!`.
+;;
+;; The terming "close" may be a bit misleading. After invoking `close!`,
+;; one can **still** take any items remaining in the channel. Each take
+;; invocation will remove an item. When the channel has no items, calling
+;; take (either blocking or parking) will return `nil`.
+;;
+;; This behavior leads to a caution. If you put `nil` on a channel, you
+;; can no longer simply distinguish between a with no items channel and
+;; a channel with items that **may be** `nil`.
+;;
+;; Additionally, after closing a channel you can no longer put items.
+;; Invoking either `>!!` or `>!` will return `false`. (Previously calls
+;; to either `>!!` or `>!` always returned `true` - and we (at least, I)
+;; ignored this returned value.)
+;;
+;; Beware of the behavior of `close!`. Invoking `close!` **does not**
+;; empty a channel; it only prevents further puts and only successfull
+;; allows enough takes to empty the items in the channel when it was
+;; closed.
+
+(def banana-channel (chan (sliding-buffer 3)))
+(>!! banana-channel :banana)
+
+(close! banana-channel)
+
+(<!! banana-channel)
+
+(<!! banana-channel)
+
+(>!! banana-channel :banana)
+
+(close! warehouse-channel)
+
+;; Function to drain a channel.
+(defn drain-it [c]
+  (go
+    (println "Draining channel...")
+    (loop []
+      (when (<! c) ;; Take from channel. If not `nil`, recur
+        (recur)))
+    ;; Alternatively, using a `while` loop
+    ;; (while (<! c)
+    ;;   ;; Do nothing here!
+    ;; )
+    (println "Channel drained.")))
+
+(drain-it warehouse-channel)
+
 (defn -main [& args]
   (load-items-into-channel (generate-random-items) warehouse-channel))
