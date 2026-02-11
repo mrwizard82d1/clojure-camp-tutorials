@@ -134,245 +134,245 @@
 ;; an item from the warehouse. If the payment is "not good", print a
 ;; message indicating the problem.
 
-(defn make-payment-channel []
-  (let [payments (chan)]
-    (go (while true
-          (let [in (<! payments)]
-            (if (number? in)
-              (do (println (<!! warehouse-channel)))
-              (println "We only accept numeric values! No number, no clothes!")))))
-    payments))
+;; (defn make-payment-channel []
+;;   (let [payments (chan)]
+;;     (go (while true
+;;           (let [in (<! payments)]
+;;             (if (number? in)
+;;               (do (println (<!! warehouse-channel)))
+;;               (println "We only accept numeric values! No number, no clothes!")))))
+;;     payments))
 
-;; Let's test our code in the REPL.
+;; ;; Let's test our code in the REPL.
 
-;; Drain our existing `warehouse-channel`...
-(clean-it warehouse-channel)
+;; ;; Drain our existing `warehouse-channel`...
+;; (clean-it warehouse-channel)
 
-;; ...and re-initialize it.
-(def warehouse-channel (chan warehouse-capacity))
-(load-items-into-channel (generate-random-items) warehouse-channel)
+;; ;; ...and re-initialize it.
+;; (def warehouse-channel (chan warehouse-capacity))
+;; (load-items-into-channel (generate-random-items) warehouse-channel)
 
-(def incoming (make-payment-channel))
+;; (def incoming (make-payment-channel))
 
-(>!! incoming 5) ;; Cheap pants - but we get them
+;; (>!! incoming 5) ;; Cheap pants - but we get them
 
-(>!! incoming :foo) ;; We get nothin'
+;; (>!! incoming :foo) ;; We get nothin'
 
-;; Everything works great so far, but what if we take until the
-;; `warehouse-channel` is empty
-;;
-;; Let's repeatedly execute the expression `(<!! incoming 5)` nine (9)
-;; additional times.
-;;
-(defn take-one []
-  (>!! incoming 5))
-(repeatedly 9 take-one)
+;; ;; Everything works great so far, but what if we take until the
+;; ;; `warehouse-channel` is empty
+;; ;;
+;; ;; Let's repeatedly execute the expression `(<!! incoming 5)` nine (9)
+;; ;; additional times.
+;; ;;
+;; (defn take-one []
+;;   (>!! incoming 5))
+;; (repeatedly 9 take-one)
 
-;; If we execute `take-one` again, the REPL will hang. (Remember the
-;; Ctrl-C trick.)
-;;
-;; But if we add (put) another item, `take-one` works just fine.
+;; ;; If we execute `take-one` again, the REPL will hang. (Remember the
+;; ;; Ctrl-C trick.)
+;; ;;
+;; ;; But if we add (put) another item, `take-one` works just fine.
 
-(>!! warehouse-channel :banana)
-(take-one)
+;; (>!! warehouse-channel :banana)
+;; (take-one)
 
-(clean-it warehouse-channel)
-;; (clean-it incoming)
+;; (clean-it warehouse-channel)
+;; ;; (clean-it incoming)
 
-;; Notice that the executing the expression, `(take-one)`, printed
-;; the item taken from the warehouse, `:banana`. This behavior is
-;; actually built into the "take" behavior. Our thread attempted to
-;; put `:banana` into the warehouse and succeeded; however, until
-;; we actually executed `take-one` (which, in turn, invokes `>!!`),
-;; nothing was printed. When the take succeeded, it printed the
-;; item taken from our warehouse.
+;; ;; Notice that the executing the expression, `(take-one)`, printed
+;; ;; the item taken from the warehouse, `:banana`. This behavior is
+;; ;; actually built into the "take" behavior. Our thread attempted to
+;; ;; put `:banana` into the warehouse and succeeded; however, until
+;; ;; we actually executed `take-one` (which, in turn, invokes `>!!`),
+;; ;; nothing was printed. When the take succeeded, it printed the
+;; ;; item taken from our warehouse.
 
-;; Our current implementation, using `chan`, creates a "plain channel".
-;; Other possibilities are a:
-;;
-;; - `sliding-buffer` A channel using first-in, first-out semantics
-;;    (the created channel uses "queue" semantics but never blocks
-;;    because it is full)
-;; - `dropping-buffer` A channel using last-in, first-out semantics
-;;   (the created channel uses stack semantics but quietly discards
-;;   values added when the channel is full)
-;;
-;; Remember neither a `sliding-buffer` nor a `dropping-buffer` block
-;; when you attempt to add an item to a filled channel. These two
-;; channels silently discard items.
+;; ;; Our current implementation, using `chan`, creates a "plain channel".
+;; ;; Other possibilities are a:
+;; ;;
+;; ;; - `sliding-buffer` A channel using first-in, first-out semantics
+;; ;;    (the created channel uses "queue" semantics but never blocks
+;; ;;    because it is full)
+;; ;; - `dropping-buffer` A channel using last-in, first-out semantics
+;; ;;   (the created channel uses stack semantics but quietly discards
+;; ;;   values added when the channel is full)
+;; ;;
+;; ;; Remember neither a `sliding-buffer` nor a `dropping-buffer` block
+;; ;; when you attempt to add an item to a filled channel. These two
+;; ;; channels silently discard items.
 
-;; ## Alts and Buffers
+;; ;; ## Alts and Buffers
 
-;; Let's change our warehouse model. (In the "real world", the
-;; requirements never change, right?)
-;;
-;; We have demonstrated we can add fruit to the `warehouse-channel`;
-;; however, we really want don't want to mix fruit and clothing, but
-;; we want our warehouse to support both.
-;;
-;; When the user requests something from our warehouse (with payment!),
-;; we'll return the first item we get: perhaps cloting and perhaps
-;; fruit. (A more practical example would be uploading multiple images
-;; at once, but only displaying the **first** one that is available.)
+;; ;; Let's change our warehouse model. (In the "real world", the
+;; ;; requirements never change, right?)
+;; ;;
+;; ;; We have demonstrated we can add fruit to the `warehouse-channel`;
+;; ;; however, we really want don't want to mix fruit and clothing, but
+;; ;; we want our warehouse to support both.
+;; ;;
+;; ;; When the user requests something from our warehouse (with payment!),
+;; ;; we'll return the first item we get: perhaps cloting and perhaps
+;; ;; fruit. (A more practical example would be uploading multiple images
+;; ;; at once, but only displaying the **first** one that is available.)
 
-;; We'll define a `banana-channel`. Its capacity will only be three
-;; bananas and we will initialize it with one banana. But remember,
-;; _bananas rot_!. Consequently, our `banana-channel` will only hold
-;; three bananas. If a fourth banana arrives, we will "throw away" the
-;; oldest banana and add the newly arrived banana. This behavior only
-;; keeps the "freshest" bananas in our warehouse.
-;;
-;; And the easy way to accomplish this goal is to use a `sliding-buffer`.
+;; ;; We'll define a `banana-channel`. Its capacity will only be three
+;; ;; bananas and we will initialize it with one banana. But remember,
+;; ;; _bananas rot_!. Consequently, our `banana-channel` will only hold
+;; ;; three bananas. If a fourth banana arrives, we will "throw away" the
+;; ;; oldest banana and add the newly arrived banana. This behavior only
+;; ;; keeps the "freshest" bananas in our warehouse.
+;; ;;
+;; ;; And the easy way to accomplish this goal is to use a `sliding-buffer`.
 
-(def banana-channel (chan (sliding-buffer 3)))
+;; (def banana-channel (chan (sliding-buffer 3)))
 
-;; Initialize our channel with one banana.
-(>!! banana-channel :banana)
+;; ;; Initialize our channel with one banana.
+;; (>!! banana-channel :banana)
 
-;; Remember, a `sliding-buffer` uses "first-in, first-out" semantics.
-;; For example, if we added 0, 1, and 2 to a `sliding-buffer` in that
-;; order, the buffer would contain [2, 1, 0] (in that order). Adding
-;; 3 to that buffer would:
-;;
-;; - Drop the earliest item added, 0, to free space
-;; - Then add 3
-;;
-;; The resulting buffer would contain [3, 2, 1].
+;; ;; Remember, a `sliding-buffer` uses "first-in, first-out" semantics.
+;; ;; For example, if we added 0, 1, and 2 to a `sliding-buffer` in that
+;; ;; order, the buffer would contain [2, 1, 0] (in that order). Adding
+;; ;; 3 to that buffer would:
+;; ;;
+;; ;; - Drop the earliest item added, 0, to free space
+;; ;; - Then add 3
+;; ;;
+;; ;; The resulting buffer would contain [3, 2, 1].
 
-;; Here's an example.
+;; ;; Here's an example.
 
-(def fifo (chan (sliding-buffer 3)))
-(>!! fifo 0)
-(>!! fifo 1)
-(>!! fifo 2)
+;; (def fifo (chan (sliding-buffer 3)))
+;; (>!! fifo 0)
+;; (>!! fifo 1)
+;; (>!! fifo 2)
 
-;; Our channel is full, but we'll add another.
-(>!! fifo 3)
+;; ;; Our channel is full, but we'll add another.
+;; (>!! fifo 3)
 
-;; Let's now get everything from `fifo`
-(println (<!! fifo))
-(println (<!! fifo))
-(println (<!! fifo))
+;; ;; Let's now get everything from `fifo`
+;; (println (<!! fifo))
+;; (println (<!! fifo))
+;; (println (<!! fifo))
 
-;; (clean-in fifo)
+;; ;; (clean-in fifo)
 
-;; Remember that a `dropping-buffer` has **different** (first-in,
-;; last-out) semantics. Adding 0, 1, and 2, in that order results
-;; in a buffer like [2, 1, 0]. However, attemptig to add 3 results
-;; in a buffer like [3, 1 0]
+;; ;; Remember that a `dropping-buffer` has **different** (first-in,
+;; ;; last-out) semantics. Adding 0, 1, and 2, in that order results
+;; ;; in a buffer like [2, 1, 0]. However, attemptig to add 3 results
+;; ;; in a buffer like [3, 1 0]
 
-(def lifo (chan (dropping-buffer 3)))
-(>!! lifo 0)
-(>!! lifo 1)
-(>!! lifo 2)
+;; (def lifo (chan (dropping-buffer 3)))
+;; (>!! lifo 0)
+;; (>!! lifo 1)
+;; (>!! lifo 2)
 
-;; Our channel is full, but we'll add another. Remember, because a
-;; `dropping-buffer` uses last-in, first-out semantics, evaluating
-;; the next expression will silently "drop" the 3.
-(>!! lifo 3)
+;; ;; Our channel is full, but we'll add another. Remember, because a
+;; ;; `dropping-buffer` uses last-in, first-out semantics, evaluating
+;; ;; the next expression will silently "drop" the 3.
+;; (>!! lifo 3)
 
-;; Let's now get everything from `lifo`. The buffer still has the
-;; items [2, 1, 0].
-(println (<!! lifo))
-(println (<!! lifo))
-(println (<!! lifo))
+;; ;; Let's now get everything from `lifo`. The buffer still has the
+;; ;; items [2, 1, 0].
+;; (println (<!! lifo))
+;; (println (<!! lifo))
+;; (println (<!! lifo))
 
-;; (clean-it lifo)
+;; ;; (clean-it lifo)
 
-;; Back to our "banana-warehouse conundrum". Let's rewrite our function,
-;; `make-payment-channel` to use `alt!!`. The `alt!!` function, given a
-;; vector of channels, blocks the current thread until it can take an item
-;; from **any** of the channels in the vector. When an item is available,
-;; `alts!!` will take an item from the channel and return the vector,
-;; `[item channel-taken-from]`
-;;
-;; This behavior of `alt!!` allows us to take whatever item is first
-;; available. Sometimes, it will take from `warehouse-channel` (clothing);
-;; sometimes, it will take from `banana-channel`. In particular, if
-;; **one** of the two channels is **empty**, it will take an item from the
-;; other channel. Using `alt!!` will only block if **both** (all) channels
-;; are empty.
+;; ;; Back to our "banana-warehouse conundrum". Let's rewrite our function,
+;; ;; `make-payment-channel` to use `alt!!`. The `alt!!` function, given a
+;; ;; vector of channels, blocks the current thread until it can take an item
+;; ;; from **any** of the channels in the vector. When an item is available,
+;; ;; `alts!!` will take an item from the channel and return the vector,
+;; ;; `[item channel-taken-from]`
+;; ;;
+;; ;; This behavior of `alt!!` allows us to take whatever item is first
+;; ;; available. Sometimes, it will take from `warehouse-channel` (clothing);
+;; ;; sometimes, it will take from `banana-channel`. In particular, if
+;; ;; **one** of the two channels is **empty**, it will take an item from the
+;; ;; other channel. Using `alt!!` will only block if **both** (all) channels
+;; ;; are empty.
 
-;; Here's the modified `make-payment-channel` function.
+;; ;; Here's the modified `make-payment-channel` function.
 
-(defn make-payment-channel []
-  (let [payments (chan)]
-    (go (while true
-          (let [in (<! payments)]
-            (if (number? in)
-              (let [[item ch] (alts!! [warehouse-channel banana-channel])]
-                (println item "taken from" ch))
-              (println "We only accept numeric values! No number, nada!")))))
-    payments))
+;; (defn make-payment-channel []
+;;   (let [payments (chan)]
+;;     (go (while true
+;;           (let [in (<! payments)]
+;;             (if (number? in)
+;;               (let [[item ch] (alts!! [warehouse-channel banana-channel])]
+;;                 (println item "taken from" ch))
+;;               (println "We only accept numeric values! No number, nada!")))))
+;;     payments))
 
-;; To ensure correct operation, we'll recreate our two channels filling them
-;; appropriately.
+;; ;; To ensure correct operation, we'll recreate our two channels filling them
+;; ;; appropriately.
 
-(def warehouse-channel (chan warehouse-capacity))
-(load-items-into-channel (generate-random-items) warehouse-channel)
+;; (def warehouse-channel (chan warehouse-capacity))
+;; (load-items-into-channel (generate-random-items) warehouse-channel)
 
-(def banana-channel (chan (sliding-buffer 3)))
-(>!! banana-channel :banana)
+;; (def banana-channel (chan (sliding-buffer 3)))
+;; (>!! banana-channel :banana)
 
-(def new-payments (make-payment-channel))
+;; (def new-payments (make-payment-channel))
 
-(>!! new-payments 5)
-(>!! new-payments 5)
-(>!! new-payments 5)
+;; (>!! new-payments 5)
+;; (>!! new-payments 5)
+;; (>!! new-payments 5)
 
-(clean-it warehouse-channel)
-;; (clean-it new-payments)
-(clean-it banana-channel)
+;; (clean-it warehouse-channel)
+;; ;; (clean-it new-payments)
+;; (clean-it banana-channel)
 
-;; Remember, making more than two payments might be necessary.
+;; ;; Remember, making more than two payments might be necessary.
 
 
-;; ## Cleaning up with Close!
+;; ;; ## Cleaning up with Close!
 
-;; Every warehouse needs to close at some point (even Amazon :))
-;; We can mimic closing our warehouse by closing our channels at any time
-;; using `close!`.
-;;
-;; The terming "close" may be a bit misleading. After invoking `close!`,
-;; one can **still** take any items remaining in the channel. Each take
-;; invocation will remove an item. When the channel has no items, calling
-;; take (either blocking or parking) will return `nil`.
-;;
-;; This behavior leads to a caution. If you put `nil` on a channel, you
-;; can no longer simply distinguish between a with no items channel and
-;; a channel with items that **may be** `nil`.
-;;
-;; Additionally, after closing a channel you can no longer put items.
-;; Invoking either `>!!` or `>!` will return `false`. (Previously calls
-;; to either `>!!` or `>!` always returned `true` - and we (at least, I)
-;; ignored this returned value.)
-;;
-;; Beware of the behavior of `close!`. Invoking `close!` **does not**
-;; empty a channel; it only prevents further puts and only successfull
-;; allows enough takes to empty the items in the channel when it was
-;; closed.
+;; ;; Every warehouse needs to close at some point (even Amazon :))
+;; ;; We can mimic closing our warehouse by closing our channels at any time
+;; ;; using `close!`.
+;; ;;
+;; ;; The terming "close" may be a bit misleading. After invoking `close!`,
+;; ;; one can **still** take any items remaining in the channel. Each take
+;; ;; invocation will remove an item. When the channel has no items, calling
+;; ;; take (either blocking or parking) will return `nil`.
+;; ;;
+;; ;; This behavior leads to a caution. If you put `nil` on a channel, you
+;; ;; can no longer simply distinguish between a with no items channel and
+;; ;; a channel with items that **may be** `nil`.
+;; ;;
+;; ;; Additionally, after closing a channel you can no longer put items.
+;; ;; Invoking either `>!!` or `>!` will return `false`. (Previously calls
+;; ;; to either `>!!` or `>!` always returned `true` - and we (at least, I)
+;; ;; ignored this returned value.)
+;; ;;
+;; ;; Beware of the behavior of `close!`. Invoking `close!` **does not**
+;; ;; empty a channel; it only prevents further puts and only successfull
+;; ;; allows enough takes to empty the items in the channel when it was
+;; ;; closed.
 
-;; Create a channel, add a single item and close it.
-(def banana-channel (chan (sliding-buffer 3)))
-(>!! banana-channel :banana)
-(close! banana-channel)
+;; ;; Create a channel, add a single item and close it.
+;; (def banana-channel (chan (sliding-buffer 3)))
+;; (>!! banana-channel :banana)
+;; (close! banana-channel)
 
-;; Even though the channel is closed, items in the channel are **still**
-;; available to be removed.
-(<!! banana-channel)
-
-;; But if you try to remove too many, the executing thread will block
-;; (because of the blocking take (`<!!`) operation).
+;; ;; Even though the channel is closed, items in the channel are **still**
+;; ;; available to be removed.
 ;; (<!! banana-channel)
 
-;; And, once a channel is closed, any attempts to **put** items into the
-;; channel will return `false` (fail).
-(>!! banana-channel :banana)
+;; ;; But if you try to remove too many, the executing thread will block
+;; ;; (because of the blocking take (`<!!`) operation).
+;; ;; (<!! banana-channel)
 
-;; Try to clean up.
-(clean-it warehouse-channel)
-;; (clean-it incoming)
-(clean-it banana-channel)
+;; ;; And, once a channel is closed, any attempts to **put** items into the
+;; ;; channel will return `false` (fail).
+;; (>!! banana-channel :banana)
+
+;; ;; Try to clean up.
+;; (clean-it warehouse-channel)
+;; ;; (clean-it incoming)
+;; (clean-it banana-channel)
 
 (defn -main [& args]
   println "Do nothing so far...")
