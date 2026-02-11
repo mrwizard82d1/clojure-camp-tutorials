@@ -352,16 +352,24 @@
 ;; allows enough takes to empty the items in the channel when it was
 ;; closed.
 
+;; Create a channel, add a single item and close it.
 (def banana-channel (chan (sliding-buffer 3)))
 (>!! banana-channel :banana)
 (close! banana-channel)
 
+;; Even though the channel is closed, items in the channel are **still**
+;; available to be removed.
 (<!! banana-channel)
 
+;; But if you try to remove too many, the executing thread will block
+;; (because of the blocking take (`<!!`) operation).
 ;; (<!! banana-channel)
 
+;; And, once a channel is closed, any attempts to **put** items into the
+;; channel will return `false` (fail).
 (>!! banana-channel :banana)
 
+;; Try to clean up.
 (clean-it warehouse-channel)
 ;; (clean-it incoming)
 (clean-it banana-channel)
