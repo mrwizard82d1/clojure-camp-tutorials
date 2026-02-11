@@ -4,6 +4,24 @@
              :refer [>! <! >!! <!! go chan buffer close! alts!!
                      sliding-buffer dropping-buffer]]))
 
+;; Function to drain a channel.
+(defn drain-it [c]
+  (go
+    (println "Draining channel...")
+    (loop []
+      (when (<! c) ;; Take from channel. If not `nil`, recur
+        (recur)))
+    ;; Alternatively, using a `while` loop
+    ;; (while (<! c)
+    ;;   ;; Do nothing here!
+    ;; )
+    (println "Channel drained.")))
+
+;; Close and clean-up channel
+(defn clean-it [c]
+  (close! c)
+  (drain-it c))
+
 ;; Models a virtual warehouse.
 ;;
 ;; This example uses the code from the
@@ -127,9 +145,11 @@
 
 ;; Let's test our code in the REPL.
 
-;; Initialize our channel "just in case"
-(def warehouse-channel (chan warehouse-capacity))
+;; Drain our existing `warehouse-channel`...
+(clean-it warehouse-channel)
 
+;; ...and re-initialize it.
+(def warehouse-channel (chan warehouse-capacity))
 (load-items-into-channel (generate-random-items) warehouse-channel)
 
 (def incoming (make-payment-channel))
@@ -139,7 +159,7 @@
 (>!! incoming :foo) ;; We get nothin'
 
 ;; Everything works great so far, but what if we take until the
-;; `warehous-channel` is empty
+;; `warehouse-channel` is empty
 ;;
 ;; Let's repeatedly execute the expression `(<!! incoming 5)` nine (9)
 ;; additional times.
@@ -155,6 +175,9 @@
 
 (>!! warehouse-channel :banana)
 (take-one)
+
+(clean-it warehouse-channel)
+;; (clean-it incoming)
 
 ;; Notice that the executing the expression, `(take-one)`, printed
 ;; the item taken from the warehouse, `:banana`. This behavior is
@@ -231,6 +254,8 @@
 (println (<!! fifo))
 (println (<!! fifo))
 
+;; (clean-in fifo)
+
 ;; Remember that a `dropping-buffer` has **different** (first-in,
 ;; last-out) semantics. Adding 0, 1, and 2, in that order results
 ;; in a buffer like [2, 1, 0]. However, attemptig to add 3 results
@@ -251,6 +276,8 @@
 (println (<!! lifo))
 (println (<!! lifo))
 (println (<!! lifo))
+
+;; (clean-it lifo)
 
 ;; Back to our "banana-warehouse conundrum". Let's rewrite our function,
 ;; `make-payment-channel` to use `alt!!`. The `alt!!` function, given a
@@ -278,7 +305,7 @@
               (println "We only accept numeric values! No number, nada!")))))
     payments))
 
-;; To ensure correct operation, we'll rcreate our two channels filling them
+;; To ensure correct operation, we'll recreate our two channels filling them
 ;; appropriately.
 
 (def warehouse-channel (chan warehouse-capacity))
@@ -292,6 +319,10 @@
 (>!! new-payments 5)
 (>!! new-payments 5)
 (>!! new-payments 5)
+
+(clean-it warehouse-channel)
+;; (clean-it new-payments)
+(clean-it banana-channel)
 
 ;; Remember, making more than two payments might be necessary.
 
@@ -323,31 +354,17 @@
 
 (def banana-channel (chan (sliding-buffer 3)))
 (>!! banana-channel :banana)
-
 (close! banana-channel)
 
 (<!! banana-channel)
 
-(<!! banana-channel)
+;; (<!! banana-channel)
 
 (>!! banana-channel :banana)
 
-(close! warehouse-channel)
-
-;; Function to drain a channel.
-(defn drain-it [c]
-  (go
-    (println "Draining channel...")
-    (loop []
-      (when (<! c) ;; Take from channel. If not `nil`, recur
-        (recur)))
-    ;; Alternatively, using a `while` loop
-    ;; (while (<! c)
-    ;;   ;; Do nothing here!
-    ;; )
-    (println "Channel drained.")))
-
-(drain-it warehouse-channel)
+(clean-it warehouse-channel)
+;; (clean-it incoming)
+(clean-it banana-channel)
 
 (defn -main [& args]
-  (load-items-into-channel (generate-random-items) warehouse-channel))
+  println "Do nothing so far...")
