@@ -68,6 +68,37 @@
        (wu/spinner 1))]
     ]])
 
+(rf/reg-sub
+ :left
+ (fn [db _]
+   (:left db)))
+
+(rf/reg-event-db
+ :set-left
+ (fn [db [_ value]]
+   (prn "left value: " value)
+   (assoc db :left value)))
+
+(defn on-left-click [ev]
+  (let [_ (cljs.pprint/pprint {:event-details (js->clj ev)})
+        _ (prn "Event target:" (.-target ev))
+        _ (prn "Event type:" (.-type ev))
+        number-text (.-value ev)
+        _           (prn number-text)
+        number      (js/parseInt number-text)
+        _           (prn number)]
+    (rf/dispatch [:set-left number])))
+
+(defn hello-world []
+  (let [left @(rf/subscribe [:left])]
+    [:div
+     [:div.vstack
+      [:input {:id :left
+               :on-click on-left-click}]
+        [:input {:id :right
+                :value 0}]
+        [:span {:id :sum} 0]]]))
+
 (defn app-ui
   []
   [:div
@@ -87,7 +118,7 @@
      :violin vi/ui
      :rich_text bn/main-page
      :draggable drag/view
-     :hello_world (fn [] [:div "Foo"])
+     :hello_world hello-world
      )]
    ])
 
